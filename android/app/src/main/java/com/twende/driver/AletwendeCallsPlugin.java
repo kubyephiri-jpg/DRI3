@@ -101,12 +101,16 @@ public class AletwendeCallsPlugin extends Plugin {
     /** Called by the web app once it is ready, in case the user tapped Answer while the app was closed. */
     @PluginMethod
     public void setSignedInUid(PluginCall call) {
-        CallStore.setUid(getContext(), call.getString("uid", ""));
+        String uid = call.getString("uid", "");
+        CallStore.setUid(getContext(), uid);
+        if (uid == null || uid.isEmpty()) CallNotifier.cancelEverything(getContext()); // signed out: remove every ringing notification
         call.resolve();
     }
 
     @PluginMethod
     public void clearToken(final PluginCall call) {
+        CallStore.setUid(getContext(), "");
+        CallNotifier.cancelEverything(getContext());
         FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(new OnCompleteListener<Void>() {
             @Override
             public void onComplete(@NonNull Task<Void> task) {

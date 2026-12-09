@@ -97,6 +97,7 @@ export default function NativeCallsBoot() {
         const session = activeSession;
         activeSession = null;
         if (session) await removeSessionTokens(session);
+        await setSignedInUid(''); // this component only exists while signed in: leaving it means signed out
         await disposeNativeCalls();
       });
     };

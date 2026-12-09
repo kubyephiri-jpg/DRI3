@@ -32,6 +32,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPendingModal, setShowPendingModal] = useState(false);
+  // true until we know whether a driver is already signed in: the login form is NOT drawn meanwhile (no login flash)
+  const [checking, setChecking] = useState(true);
   const { updateRegistrationData } = useRegistration();
 
   // App start with a saved sign-in: send the driver to where they belong (dashboard, waiting, rejected,
@@ -39,22 +41,29 @@ export default function LoginPage() {
   // right now, or logging in) are handled by their own screens, so this only runs once.
   useEffect(() => {
     let first = true;
+    // safety net: never stay on the blank screen forever if auth never answers
+    const safety = setTimeout(() => setChecking(false), 8000);
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!first) return;
       first = false;
-      if (!user) return;
+      if (!user) { clearTimeout(safety); setChecking(false); return; } // logged out -> show the login page
       try {
         const r = await resolveDriverRoute(user.uid);
         if (r.draft && r.path !== '/dashboard' && r.path !== '/application-submitted' && r.path !== '/application-rejected') {
           updateRegistrationData(draftToContext(user.uid, r.draft));
         }
-        if (r.draft || r.path === '/dashboard') router.replace(r.path as any);
+        if (r.draft || r.path === '/dashboard') {
+          router.replace(r.path as any); // keep `checking` true: the login form never appears
+          return;
+        }
+        clearTimeout(safety);
+        setChecking(false);
       } catch (error) {
         console.error('Persisted session redirect failed:', error);
         router.replace('/dashboard');
       }
     });
-    return () => unsubscribe();
+    return () => { clearTimeout(safety); unsubscribe(); };
   }, []);
 
   const handleLogin = async () => {
@@ -91,6 +100,14 @@ export default function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (checking) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0a0e1a', justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator color="#B19CD9" size="large" />
+      </View>
+    );
+  }
 
   return (
     <ImageBackground

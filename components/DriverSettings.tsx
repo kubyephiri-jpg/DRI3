@@ -4,7 +4,9 @@ import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import ConfirmDialog from '@/components/ConfirmDialog';
 import { Bell, Building2, CarFront, ChevronRight, Globe2, Gift, Headphones, LogOut, LockKeyhole, WalletCards } from 'lucide-react-native';
 import { signOut } from 'firebase/auth';
-import { auth } from '@/config/firebase';
+import { auth, firestore } from '@/config/firebase';
+import { arrayRemove, deleteField, doc, updateDoc } from 'firebase/firestore';
+import { NativeCalls, clearNativePushToken, isNative, setSignedInUid } from '@/utils/nativeCalls';
 
 const items = [{ label: 'Security', icon: LockKeyhole }, { label: 'Bank Details', icon: Building2 }, { label: 'Vehicle and Documents', icon: CarFront }, { label: 'Notifications', icon: Bell }, { label: 'Language', icon: Globe2 }, { label: 'Help and Support', icon: Headphones }, { label: 'Referral', icon: Gift }];
 export default function DriverSettings({ driverData, onBack, onNavigate, beforeLogout, hasActiveTrip = false, notifBadge = 0 }: { notifBadge?: number; driverData: any; onBack?: () => void; onNavigate: (route: string) => void; beforeLogout?: () => Promise<void>; hasActiveTrip?: boolean }) {
@@ -18,6 +20,18 @@ export default function DriverSettings({ driverData, onBack, onNavigate, beforeL
     }
     setShowLogoutDialog(false);
     await beforeLogout?.();
+    // Stop every request tone BEFORE signing out: forget this phone's push token, tell the native side nobody is signed in.
+    try {
+      const uid = auth.currentUser?.uid;
+      if (isNative()) {
+        try {
+          const { token } = (await NativeCalls!.getToken()) ?? {};
+          if (uid) await updateDoc(doc(firestore, 'drivers', uid), { fcmToken: deleteField(), fcmTokens: token ? arrayRemove(token) : [] });
+        } catch {}
+        await setSignedInUid('');
+        await clearNativePushToken();
+      }
+    } catch {}
     await signOut(auth);
     router.replace('/');
   };

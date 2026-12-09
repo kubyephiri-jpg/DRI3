@@ -17,12 +17,13 @@ public class CallMessagingService extends FirebaseMessagingService {
     public void onMessageReceived(RemoteMessage message) {
         Map<String, String> d = message.getData();
         if (d == null || d.isEmpty()) return;
-        // Only the account that is signed in on this phone may receive anything.
+        // SIGNED OUT = SILENT. Nobody is signed in on this phone -> no tone, no request, nothing.
+        String me = CallStore.getUid(this);
+        if (me.length() == 0) return;
+
+        // A push addressed to another account is ignored too.
         String target = CallNotifier.v(d, "targetUid");
-        if (target.length() > 0) {
-            String me = CallStore.getUid(this);
-            if (me.length() == 0 || !me.equals(target)) return;
-        }
+        if (target.length() > 0 && !me.equals(target)) return;
         String type = CallNotifier.v(d, "type");
 
         if ("call_ended".equals(type)) {

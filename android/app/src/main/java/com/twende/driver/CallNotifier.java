@@ -182,4 +182,10 @@ final class CallNotifier {
         if (nm != null) nm.cancel(NOTIF_TAG, tag.hashCode());
         IncomingCallActivity.finishIfShowing(tag);
     }
+
+    /** Signed out: remove every notification (a ringing one stops with it). */
+    static void cancelEverything(Context ctx) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) nm.cancelAll();
+    }
 }
